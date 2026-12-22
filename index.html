@@ -15,22 +15,13 @@
 .numero { width:100%; aspect-ratio:1/1; border:1px solid #444; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:bold; background:#222; transition:0.3s; font-size:14px; position:relative; }
 .numero span { font-size:10px; position:absolute; bottom:2px; right:3px; }
 
-/* MARCA GIGANTE ❌ */
 .numero.marca {
-  font-size:40px;
-  position:absolute;
-  top:0; left:0; right:0; bottom:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  color:#FF0000;
-  font-weight:900;
-  text-shadow: 0 0 5px #000;
-  pointer-events:none;
-  z-index:10;
+  font-size:40px; position:absolute; top:0; left:0; right:0; bottom:0;
+  display:flex; align-items:center; justify-content:center;
+  color:#FF0000; font-weight:900; text-shadow:0 0 5px #000;
+  pointer-events:none; z-index:10;
 }
 
- /* CORES POR FREQUENCIA */
 .freq1 { background:#FF8C00!important; color:#000; }
 .freq2 { background:#00BFFF!important; color:#000; }
 .freq3 { background:#FF0000!important; color:#fff; }
@@ -38,12 +29,18 @@
 .freq5 { background:#8B4513!important; color:#fff; }
 .freq6 { background:#00FF00!important; color:#000; }
 .freq7 { background:#FFFF00!important; color:#000; }
-
- /* COR DE CONGELADO */
 .frozen { opacity:0.5; }
 
  #legenda { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; font-size:12px; margin:10px; }
 .leg { padding:4px 8px; border-radius:5px; }
+
+/* NOVO - BOTÕES DE COPIAR */
+#boxCopiar { max-width:500px; margin:20px auto; background:#1a1a1a; border:2px solid #00FF00; border-radius:12px; padding:15px; }
+#boxCopiar h3 { margin:0 0 10px 0; color:#00FF00; }
+.btn-copiar { width:100%; margin:4px 0; text-align:left; }
+.btn-0 { background:#444!important; color:#fff!important; }
+#msgCopiado { color:#00FF00; font-weight:bold; margin-top:8px; min-height:20px; }
+#listaCopiada { width:100%; min-height:50px; background:#222; color:#00FF00; border:1px solid #444; border-radius:8px; padding:10px; font-size:16px; font-weight:bold; text-align:center; resize:none; box-sizing:border-box; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -63,6 +60,7 @@ Até: <input type="number" id="ate" placeholder="2940">
 <div id="info"></div>
 
 <div id="legenda">
+ <div class="leg" style="background:#444;color:#fff;">0x Não saiu</div>
  <div class="leg freq1">1x Laranja</div>
  <div class="leg freq2">2x Azul</div>
  <div class="leg freq3">3x Vermelho</div>
@@ -74,12 +72,69 @@ Até: <input type="number" id="ate" placeholder="2940">
 
 <div class="tabela" id="tabela"></div>
 
+<!-- NOVO -->
+<div id="boxCopiar">
+  <h3>📋 COPIAR POR FREQUÊNCIA</h3>
+  <div id="botoesCopiar"></div>
+  <div id="msgCopiado"></div>
+  <textarea id="listaCopiada" readonly placeholder="Os números copiados vão aparecer aqui"></textarea>
+</div>
+
 <script>
 const API = "https://loteriascaixa-api.herokuapp.com/api/lotomania/";
 let contador = {};
 let congelado = false;
 let contadorCongelado = {};
 let concursoAtualMarcado = [];
+
+function todosNumeros(){
+  let lista = [];
+  for(let i = 1; i <= 99; i++) lista.push(i.toString().padStart(2,'0'));
+  lista.push("00");
+  return lista;
+}
+
+function contadorAtual(){
+  // Se congelado, vale o congelado. Se não, vale o contador normal.
+  return congelado ? contadorCongelado : contador;
+}
+
+function numerosDaFreq(freq){
+  let base = contadorAtual();
+  return todosNumeros().filter(num => {
+    let vezes = base[num] || 0;
+    if(freq === 7) return vezes >= 7;
+    return vezes === freq;
+  });
+}
+
+function atualizarBotoesCopiar(){
+  let nomes = ["0x - NÃO SAIU (não pintados)","1x - Laranja","2x - Azul","3x - Vermelho","4x - Lilás","5x - Marrom","6x - Verde","7x+ - Amarelo"];
+  let classes = ["btn-0","freq1","freq2","freq3","freq4","freq5","freq6","freq7"];
+  let html = "";
+  for(let f = 0; f <= 7; f++){
+    let qtd = numerosDaFreq(f).length;
+    html += `<button class="btn-copiar ${classes[f]}" onclick="copiarFreq(${f})">📋 COPIAR ${nomes[f]} (${qtd} números)</button>`;
+  }
+  document.getElementById('botoesCopiar').innerHTML = html;
+}
+
+function copiarFreq(freq){
+  let lista = numerosDaFreq(freq);
+  let texto = lista.join(' - ');
+  document.getElementById('listaCopiada').value = texto || "Nenhum número nessa frequência";
+  if(!lista.length){
+    document.getElementById('msgCopiado').innerText = "⚠️ Não tem nenhum número aí pra copiar";
+    return;
+  }
+  navigator.clipboard.writeText(texto).then(() => {
+    document.getElementById('msgCopiado').innerText = `✅ Copiado! ${lista.length} números de ${freq === 7 ? '7x+' : freq + 'x'}`;
+  }).catch(() => {
+    let el = document.getElementById('listaCopiada');
+    el.select(); document.execCommand('copy');
+    document.getElementById('msgCopiado').innerText = `✅ Copiado! ${lista.length} números`;
+  });
+}
 
 function criarTabela(){
   const tabela = document.getElementById('tabela');
@@ -89,13 +144,14 @@ function criarTabela(){
     tabela.innerHTML += `<div class="numero" id="n${num}">${num}<span id="c${num}"></span><div class="marca" id="m${num}"></div></div>`;
   }
   tabela.innerHTML += `<div class="numero" id="n00">00<span id="c00"></span><div class="marca" id="m00"></div></div>`;
+  atualizarBotoesCopiar();
 }
 
 function toggleCongelar(){
-  congelado =!congelado;
+  congelado = !congelado;
   let btn = document.getElementById('btnCongelar');
   if(congelado){
-    contadorCongelado = JSON.parse(JSON.stringify(contador)); // trava as cores
+    contadorCongelado = JSON.parse(JSON.stringify(contador));
     btn.innerText = "🔓 DESCONGELAR";
     btn.classList.add('congelado');
     document.querySelectorAll('.numero').forEach(el => el.classList.add('frozen'));
@@ -107,8 +163,9 @@ function toggleCongelar(){
     btn.classList.remove('congelado');
     document.querySelectorAll('.numero').forEach(el => el.classList.remove('frozen'));
     limparMarcas();
-    pintarTabela(); // repinta normal
+    pintarTabela();
   }
+  atualizarBotoesCopiar();
 }
 
 function limparMarcas(){
@@ -118,15 +175,11 @@ function limparMarcas(){
 async function buscarIntervalo(){
   let de = parseInt(document.getElementById('de').value);
   let ate = parseInt(document.getElementById('ate').value);
-  if(!de ||!ate) return alert("Preencha De e Até");
+  if(!de || !ate) return alert("Preencha De e Até");
   if(ate - de > 9) return alert("Máximo 10 concursos por vez");
 
-  if(!congelado){
-    limpar(); // limpa tudo se não estiver congelado
-  } else {
-    contador = {}; // se estiver congelado só zera o novo
-    limparMarcas(); // limpa os x antigos
-  }
+  if(!congelado){ limpar(); }
+  else { contador = {}; limparMarcas(); }
 
   document.getElementById('info').innerText = `Buscando ${de} até ${ate}...`;
   concursoAtualMarcado = [];
@@ -136,25 +189,22 @@ async function buscarIntervalo(){
       let res = await fetch(API + i);
       let data = await res.json();
       if(!data.erro){
-        data.dezenas.forEach(n => {
-          contador[n] = (contador[n] || 0) + 1;
-        });
-        if(i == ate) concursoAtualMarcado = data.dezenas; // salva os 20 do ultimo
+        data.dezenas.forEach(n => { contador[n] = (contador[n] || 0) + 1; });
+        if(i == ate) concursoAtualMarcado = data.dezenas;
       }
     } catch(e){}
   }
   pintarTabela();
-  marcarNovos(); // coloca o ❌
-  document.getElementById('info').innerText = `Analisados ${ate - de + 1} concursos ${congelado? '| MODO CONGELADO' : ''}`;
+  marcarNovos();
+  atualizarBotoesCopiar();
+  document.getElementById('info').innerText = `Analisados ${ate - de + 1} concursos ${congelado ? '| MODO CONGELADO' : ''}`;
 }
 
 function pintarTabela(){
-  // Se estiver congelado, usa só o contadorCongelado. Não soma mais nada.
-  let baseContador = congelado? contadorCongelado : {};
+  let baseContador = congelado ? contadorCongelado : {};
   if(!congelado){
     for(let n in contador){ baseContador[n] = (baseContador[n] || 0) + contador[n]; }
   }
-
   for(let num in baseContador){
     let vezes = baseContador[num];
     let el = document.getElementById('n' + num);
@@ -162,7 +212,7 @@ function pintarTabela(){
     if(el){
       el.className = 'numero';
       if(congelado) el.classList.add('frozen');
-      let classe = vezes >= 7? 'freq7' : 'freq' + vezes;
+      let classe = vezes >= 7 ? 'freq7' : 'freq' + vezes;
       el.classList.add(classe);
       contEl.innerText = vezes;
     }
@@ -173,14 +223,14 @@ function marcarNovos(){
   limparMarcas();
   concursoAtualMarcado.forEach(n => {
     let marcaEl = document.getElementById('m' + n);
-    if(marcaEl) marcaEl.innerText = '❌'; // ❌ GIGANTE
+    if(marcaEl) marcaEl.innerText = '❌';
   });
 }
 
 function proximo(){
   let de = parseInt(document.getElementById('de').value);
   let ate = parseInt(document.getElementById('ate').value);
-  if(!de ||!ate) return alert("Preencha De e Até primeiro");
+  if(!de || !ate) return alert("Preencha De e Até primeiro");
   document.getElementById('de').value = de + 1;
   document.getElementById('ate').value = ate + 1;
   buscarIntervalo();
@@ -189,7 +239,7 @@ function proximo(){
 function anterior(){
   let de = parseInt(document.getElementById('de').value);
   let ate = parseInt(document.getElementById('ate').value);
-  if(!de ||!ate) return alert("Preencha De e Até primeiro");
+  if(!de || !ate) return alert("Preencha De e Até primeiro");
   if(de <= 1) return alert("Já está no primeiro concurso");
   document.getElementById('de').value = de - 1;
   document.getElementById('ate').value = ate - 1;
@@ -205,12 +255,13 @@ async function ultimo(){
   concursoAtualMarcado = data.dezenas;
   pintarTabela();
   marcarNovos();
+  atualizarBotoesCopiar();
   document.getElementById('info').innerHTML = `<h2>Concurso ${data.concurso}</h2>`;
 }
 
 function limpar(){
   contador = {};
-  contadorCongelado = {};
+  if(!congelado) contadorCongelado = {};
   concursoAtualMarcado = [];
   document.querySelectorAll('.numero').forEach(el => {
     el.className = 'numero';
@@ -218,10 +269,10 @@ function limpar(){
   });
   limparMarcas();
   document.getElementById('info').innerText = '';
+  atualizarBotoesCopiar();
 }
 
 criarTabela();
 </script>
-
 </body>
 </html>
